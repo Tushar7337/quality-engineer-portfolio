@@ -2,6 +2,8 @@
 
 A full-stack portfolio project and automation testing sample. The task board uses a TypeScript REST API with SQLite persistence; Playwright covers both API behavior and browser journeys.
 
+The root `index.html`, `styles.css`, and `script.js` are retained for the current GitHub Pages site. The full-stack frontend source is in `frontend/`; GitHub Pages cannot run the backend API, so the existing live page remains unchanged until the backend is deployed separately.
+
 ## Project layout
 
 ```text
