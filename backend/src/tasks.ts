@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { SQLOutputValue } from "node:sqlite";
-import { database } from "./database.js";
+import { query, type DatabaseRow } from "./database.js";
 
 export type TaskFilter = "all" | "active" | "completed";
 export type TaskPriority = "low" | "normal" | "high";
@@ -13,91 +12,97 @@ export interface Task {
   priority: TaskPriority;
 }
 
-type TaskRow = Record<string, SQLOutputValue>;
+interface TaskRow extends DatabaseRow {
+  id: string;
+  title: string;
+  completed: boolean | number;
+  priority: TaskPriority;
+}
 
 function mapTask(row: TaskRow): Task {
   const { id, title, completed, priority } = row;
   if (
     typeof id !== "string" ||
     typeof title !== "string" ||
-    typeof completed !== "number" ||
+    (typeof completed !== "boolean" && typeof completed !== "number") ||
     (priority !== "low" && priority !== "normal" && priority !== "high")
   ) {
     throw new Error("The tasks database contains an invalid task row.");
   }
 
-  return { id, title, completed: completed === 1, priority };
+  return { id, title, completed: completed === true || completed === 1, priority };
 }
 
-function findTask(userId: string, id: string): Task | undefined {
-  const row = database.prepare(`
+async function findTask(userId: string, id: string): Promise<Task | undefined> {
+  const result = await query(`
     SELECT id, title, completed, priority
-    FROM tasks WHERE user_id = ? AND id = ?
-  `).get(userId, id);
-  return row ? mapTask(row) : undefined;
+    FROM tasks WHERE user_id = $1 AND id = $2
+  `, [userId, id]);
+  return result.rows[0] ? mapTask(result.rows[0] as TaskRow) : undefined;
 }
 
 export const taskStore = {
-  list(
+  async list(
     userId: string,
     filter: TaskFilter,
-    query: string,
+    search: string,
     priority: PriorityFilter
-  ): Task[] {
-    const conditions = ["user_id = ?"];
-    const parameters: (string | number)[] = [userId];
+  ): Promise<Task[]> {
+    const conditions = ["user_id = $1"];
+    const parameters: (string | number | boolean)[] = [userId];
+    const addParameter = (value: string | number | boolean): string => {
+      parameters.push(value);
+      return `$${parameters.length}`;
+    };
 
     if (filter !== "all") {
-      conditions.push("completed = ?");
-      parameters.push(filter === "completed" ? 1 : 0);
+      conditions.push(`completed = ${addParameter(filter === "completed")}`);
     }
-    if (query) {
-      conditions.push("lower(title) LIKE lower(?)");
-      parameters.push(`%${query}%`);
+    if (search) {
+      conditions.push(`lower(title) LIKE lower(${addParameter(`%${search}%`)})`);
     }
     if (priority !== "all") {
-      conditions.push("priority = ?");
-      parameters.push(priority);
+      conditions.push(`priority = ${addParameter(priority)}`);
     }
 
-    const rows = database.prepare(`
+    const result = await query(`
       SELECT id, title, completed, priority
       FROM tasks
       WHERE ${conditions.join(" AND ")}
-      ORDER BY created_at DESC, rowid DESC
-    `).all(...parameters);
+      ORDER BY created_at DESC, id DESC
+    `, parameters);
 
-    return rows.map(mapTask);
+    return result.rows.map((row) => mapTask(row as TaskRow));
   },
 
-  create(userId: string, title: string, priority: TaskPriority): Task {
+  async create(userId: string, title: string, priority: TaskPriority): Promise<Task> {
     const id = randomUUID();
-    database.prepare(`
-      INSERT INTO tasks (id, title, priority, user_id) VALUES (?, ?, ?, ?)
-    `).run(id, title, priority, userId);
-    const task = findTask(userId, id);
+    await query(`
+      INSERT INTO tasks (id, title, priority, user_id) VALUES ($1, $2, $3, $4)
+    `, [id, title, priority, userId]);
+    const task = await findTask(userId, id);
     if (!task) throw new Error("The created task could not be loaded.");
     return task;
   },
 
-  setCompleted(userId: string, id: string, completed: boolean): Task | undefined {
-    database.prepare(`
-      UPDATE tasks SET completed = ? WHERE user_id = ? AND id = ?
-    `).run(completed ? 1 : 0, userId, id);
+  async setCompleted(userId: string, id: string, completed: boolean): Promise<Task | undefined> {
+    await query(`
+      UPDATE tasks SET completed = $1 WHERE user_id = $2 AND id = $3
+    `, [completed, userId, id]);
     return findTask(userId, id);
   },
 
-  delete(userId: string, id: string): boolean {
-    const result = database.prepare(`
-      DELETE FROM tasks WHERE user_id = ? AND id = ?
-    `).run(userId, id);
-    return Number(result.changes) > 0;
+  async delete(userId: string, id: string): Promise<boolean> {
+    const result = await query(`
+      DELETE FROM tasks WHERE user_id = $1 AND id = $2
+    `, [userId, id]);
+    return result.rowCount > 0;
   },
 
-  clearCompleted(userId: string): number {
-    const result = database.prepare(`
-      DELETE FROM tasks WHERE user_id = ? AND completed = 1
-    `).run(userId);
-    return Number(result.changes);
+  async clearCompleted(userId: string): Promise<number> {
+    const result = await query(`
+      DELETE FROM tasks WHERE user_id = $1 AND completed = TRUE
+    `, [userId]);
+    return result.rowCount;
   }
 };

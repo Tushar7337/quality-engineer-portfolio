@@ -12,6 +12,7 @@
     "dev:api": "npm run dev --workspace @quality-lab/backend",
     "dev:frontend": "npm run dev --workspace @quality-lab/frontend",
     "build": "npm run build --workspace @quality-lab/backend && npm run build --workspace @quality-lab/frontend",
+    "start": "npm run start --workspace @quality-lab/backend",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p qa/tsconfig.json",
     "test": "playwright test",
     "test:api": "playwright test --project=api",

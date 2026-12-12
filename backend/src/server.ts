@@ -1,9 +1,10 @@
 import app from "./app.js";
-import { closeDatabase } from "./database.js";
+import { closeDatabase, initializeDatabase } from "./database.js";
 
 const port = Number(process.env.PORT ?? 4000);
+await initializeDatabase();
 const server = app.listen(port, () => {
-  console.log(`Quality Lab API listening on http://127.0.0.1:${port}`);
+  console.log(`Quality Lab listening on port ${port}`);
 });
 
 function shutdown(): void {
@@ -12,7 +13,10 @@ function shutdown(): void {
       console.error("Could not close the API server cleanly.", error);
       process.exitCode = 1;
     }
-    closeDatabase();
+    void closeDatabase().catch((closeError: unknown) => {
+      console.error("Could not close the database cleanly.", closeError);
+      process.exitCode = 1;
+    });
   });
 }
 

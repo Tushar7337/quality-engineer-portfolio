@@ -11,10 +11,12 @@
   },
   "dependencies": {
     "cors": "latest",
-    "express": "latest"
+    "express": "latest",
+    "pg": "latest"
   },
   "devDependencies": {
     "@types/cors": "latest",
-    "@types/express": "latest"
+    "@types/express": "latest",
+    "@types/pg": "latest"
   }
 }

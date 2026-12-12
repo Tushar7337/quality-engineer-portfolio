@@ -1,3 +1,5 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express, {
   type ErrorRequestHandler,
@@ -39,16 +41,20 @@ function bearerToken(request: Request): string | undefined {
   return /^Bearer ([A-Za-z0-9_-]+)$/.exec(authorization)?.[1];
 }
 
-const requireAuth: RequestHandler = (request, response, next) => {
-  const token = bearerToken(request);
-  const user = token ? authStore.userForToken(token) : undefined;
-  if (!user) {
-    response.status(401).json({ error: "Sign in is required." });
-    return;
-  }
+const requireAuth: RequestHandler = async (request, response, next) => {
+  try {
+    const token = bearerToken(request);
+    const user = token ? await authStore.userForToken(token) : undefined;
+    if (!user) {
+      response.status(401).json({ error: "Sign in is required." });
+      return;
+    }
 
-  response.locals.user = user;
-  next();
+    response.locals.user = user;
+    next();
+  } catch (error) {
+    next(error);
+  }
 };
 
 function authenticatedUser(response: Response): AuthUser | undefined {
@@ -91,7 +97,7 @@ app.post("/api/auth/signup", async (request, response) => {
 
   response.status(201).json({
     user,
-    token: authStore.createSession(user.id)
+    token: await authStore.createSession(user.id)
   });
 });
 
@@ -111,7 +117,7 @@ app.post("/api/auth/signin", async (request, response) => {
 
   response.json({
     user,
-    token: authStore.createSession(user.id)
+    token: await authStore.createSession(user.id)
   });
 });
 
@@ -124,17 +130,17 @@ app.get("/api/auth/me", requireAuth, (_request, response) => {
   response.json({ user });
 });
 
-app.post("/api/auth/signout", (request, response) => {
+app.post("/api/auth/signout", async (request, response) => {
   const token = bearerToken(request);
   if (!token) {
     response.status(401).json({ error: "Sign in is required." });
     return;
   }
-  authStore.revokeSession(token);
+  await authStore.revokeSession(token);
   response.json({ signedOut: true });
 });
 
-app.get("/api/tasks", requireAuth, (request, response) => {
+app.get("/api/tasks", requireAuth, async (request, response) => {
   const user = authenticatedUser(response);
   if (!user) {
     response.status(401).json({ error: "Sign in is required." });
@@ -157,10 +163,10 @@ app.get("/api/tasks", requireAuth, (request, response) => {
     return;
   }
 
-  response.json({ tasks: taskStore.list(user.id, filter, query.trim(), priority) });
+  response.json({ tasks: await taskStore.list(user.id, filter, query.trim(), priority) });
 });
 
-app.post("/api/tasks", requireAuth, (request, response) => {
+app.post("/api/tasks", requireAuth, async (request, response) => {
   const user = authenticatedUser(response);
   if (!user) {
     response.status(401).json({ error: "Sign in is required." });
@@ -183,11 +189,11 @@ app.post("/api/tasks", requireAuth, (request, response) => {
   }
 
   response.status(201).json({
-    task: taskStore.create(user.id, title.trim(), priority)
+    task: await taskStore.create(user.id, title.trim(), priority)
   });
 });
 
-app.patch("/api/tasks/:id", requireAuth, (request, response) => {
+app.patch("/api/tasks/:id", requireAuth, async (request, response) => {
   const user = authenticatedUser(response);
   if (!user) {
     response.status(401).json({ error: "Sign in is required." });
@@ -200,7 +206,7 @@ app.patch("/api/tasks/:id", requireAuth, (request, response) => {
     return;
   }
 
-  const task = taskStore.setCompleted(user.id, request.params.id, completed);
+  const task = await taskStore.setCompleted(user.id, request.params.id, completed);
   if (!task) {
     response.status(404).json({ error: "Task not found." });
     return;
@@ -208,7 +214,7 @@ app.patch("/api/tasks/:id", requireAuth, (request, response) => {
   response.json({ task });
 });
 
-app.delete("/api/tasks", requireAuth, (request, response) => {
+app.delete("/api/tasks", requireAuth, async (request, response) => {
   const user = authenticatedUser(response);
   if (!user) {
     response.status(401).json({ error: "Sign in is required." });
@@ -219,17 +225,17 @@ app.delete("/api/tasks", requireAuth, (request, response) => {
     response.status(400).json({ error: "Use completed=true to clear completed tasks." });
     return;
   }
-  response.json({ deleted: taskStore.clearCompleted(user.id) });
+  response.json({ deleted: await taskStore.clearCompleted(user.id) });
 });
 
-app.delete("/api/tasks/:id", requireAuth, (request, response) => {
+app.delete("/api/tasks/:id", requireAuth, async (request, response) => {
   const user = authenticatedUser(response);
   if (!user) {
     response.status(401).json({ error: "Sign in is required." });
     return;
   }
 
-  if (!taskStore.delete(user.id, request.params.id)) {
+  if (!await taskStore.delete(user.id, request.params.id)) {
     response.status(404).json({ error: "Task not found." });
     return;
   }
@@ -245,6 +251,24 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, _n
   console.error("API request failed.", error);
   response.status(500).json({ error: "Internal server error." });
 };
+
+if (process.env.NODE_ENV === "production") {
+  const frontendDirectory = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "..",
+    "..",
+    "frontend",
+    "dist"
+  );
+  app.use(express.static(frontendDirectory, { index: false }));
+  app.use((request, response, next) => {
+    if (request.method !== "GET" || request.path.startsWith("/api/")) {
+      next();
+      return;
+    }
+    response.sendFile(resolve(frontendDirectory, "index.html"));
+  });
+}
 
 app.use(handleError);
 

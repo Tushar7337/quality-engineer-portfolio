@@ -1,6 +1,6 @@
 # Quality Lab
 
-A full-stack portfolio project and automation testing sample. The React task board uses an authenticated TypeScript REST API with SQLite persistence; Playwright covers API behavior and end-to-end browser journeys.
+A full-stack portfolio project and automation testing sample. The React task board uses an authenticated TypeScript REST API with SQLite for local development and PostgreSQL for hosting; Playwright covers API behavior and end-to-end browser journeys.
 
 The root `index.html`, `styles.css`, and `script.js` are retained for the current GitHub Pages site. The full-stack frontend source is in `frontend/`; GitHub Pages cannot run the backend API, so the existing live page remains unchanged until the backend is deployed separately.
 
@@ -8,7 +8,7 @@ The root `index.html`, `styles.css`, and `script.js` are retained for the curren
 
 ```text
 frontend/       React and Vite application
-backend/        Express REST API, authentication, and SQLite data store
+backend/        Express REST API, authentication, and SQLite/PostgreSQL data access
 qa/
   API/          Playwright API and authentication tests
   e2e/          Playwright browser end-to-end tests
@@ -25,9 +25,20 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. The frontend proxies `/api` requests to the API at `http://127.0.0.1:4000`. Accounts, sessions, and tasks are stored in `backend/data/quality-lab.sqlite`.
+Open `http://127.0.0.1:5173`. The frontend proxies `/api` requests to the API at `http://127.0.0.1:4000`. By default, local development uses SQLite at `backend/data/quality-lab.sqlite`.
 
-This is a portfolio demo: it does not send email verification or provide password recovery. Use a demo-only password and do not enter sensitive information. Passwords are hashed and tasks are scoped to the signed-in user. GitHub Pages can serve the static frontend but cannot run the API; deploy the backend separately and configure `VITE_API_BASE_URL` and `CORS_ORIGINS` before switching the public frontend to the API-backed version.
+This is a portfolio demo: it does not send email verification or provide password recovery. Use a demo-only password and do not enter sensitive information. Passwords are hashed and tasks are scoped to the signed-in user. The existing GitHub Pages URL remains a static portfolio; the authenticated version is served by the Render deployment described below. GitHub Pages cannot run the API.
+
+## Public deployment
+
+The Render blueprint in `render.yaml` builds and serves the React frontend and API together. It expects a PostgreSQL connection string from a managed database provider such as Neon:
+
+1. Create a PostgreSQL project and copy its connection string; keep it private.
+2. Deploy this GitHub repository through Render using the [Render blueprint flow](https://render.com/deploy?repo=https://github.com/Tushar7337/quality-engineer-portfolio).
+3. Set the `DATABASE_URL` environment variable to the PostgreSQL connection string when prompted.
+4. Open the public `onrender.com` URL shown by Render; sign-up and the API are served from that same origin.
+
+The blueprint targets Render's free web-service plan. Check current provider quotas and billing before creating hosted resources. Free web instances may sleep when idle. Do not commit the database URL or enter real passwords into this portfolio demo.
 
 ## Quality checks
 
@@ -56,4 +67,4 @@ npm run build
 | `DELETE` | `/api/tasks/:id` | Delete one task |
 | `DELETE` | `/api/tasks?completed=true` | Clear completed tasks |
 
-All task endpoints require a bearer session token; task operations are restricted to their owner. Set `DATABASE_PATH` to choose a different SQLite file. Set `CORS_ORIGINS` to a comma-separated allowlist when the frontend and API are deployed on different origins. For a separately hosted frontend, set `VITE_API_BASE_URL` to the API's `/api` URL at build time.
+All task endpoints require a bearer session token; task operations are restricted to their owner. Set `DATABASE_PATH` to choose a different local SQLite file. Set `DATABASE_URL` to use PostgreSQL instead. Set `CORS_ORIGINS` to a comma-separated allowlist when the frontend and API are deployed on different origins. For a separately hosted frontend, set `VITE_API_BASE_URL` to the API's `/api` URL at build time.

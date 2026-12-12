@@ -6,7 +6,7 @@ import {
   timingSafeEqual
 } from "node:crypto";
 import { promisify } from "node:util";
-import { database } from "./database.js";
+import { query, type DatabaseRow } from "./database.js";
 
 const scrypt = promisify(scryptCallback);
 const passwordKeyLength = 64;
@@ -18,7 +18,7 @@ export interface AuthUser {
   email: string;
 }
 
-interface UserRow {
+interface UserRow extends DatabaseRow {
   id: string;
   display_name: string;
   email: string;
@@ -26,7 +26,7 @@ interface UserRow {
   password_hash: string;
 }
 
-function publicUser(row: UserRow): AuthUser {
+function publicUser(row: Pick<UserRow, "id" | "display_name" | "email">): AuthUser {
   return {
     id: row.id,
     displayName: row.display_name,
@@ -44,35 +44,32 @@ async function derivePassword(password: string, salt: Buffer): Promise<Buffer> {
   return key;
 }
 
-function userByEmail(email: string): UserRow | undefined {
-  return database.prepare(`
+async function userByEmail(email: string): Promise<UserRow | undefined> {
+  const result = await query(`
     SELECT id, display_name, email, password_salt, password_hash
-    FROM users WHERE email = ?
-  `).get(email) as UserRow | undefined;
+    FROM users WHERE email = $1
+  `, [email]);
+  return result.rows[0] as UserRow | undefined;
 }
 
 export const authStore = {
   async register(displayName: string, email: string, password: string): Promise<AuthUser | undefined> {
     const salt = randomBytes(16);
     const passwordHash = await derivePassword(password, salt);
-    const row = {
-      id: randomUUID(),
-      display_name: displayName,
-      email,
-      password_salt: salt.toString("hex"),
-      password_hash: passwordHash.toString("hex")
-    };
-    const result = database.prepare(`
+    const id = randomUUID();
+    const result = await query(`
       INSERT INTO users (id, display_name, email, password_salt, password_hash)
-      VALUES (?, ?, ?, ?, ?)
+      VALUES ($1, $2, $3, $4, $5)
       ON CONFLICT(email) DO NOTHING
-    `).run(row.id, row.display_name, row.email, row.password_salt, row.password_hash);
+    `, [id, displayName, email, salt.toString("hex"), passwordHash.toString("hex")]);
 
-    return Number(result.changes) === 1 ? publicUser(row) : undefined;
+    return result.rowCount === 1
+      ? { id, displayName, email }
+      : undefined;
   },
 
   async authenticate(email: string, password: string): Promise<AuthUser | undefined> {
-    const row = userByEmail(email);
+    const row = await userByEmail(email);
     const salt = row ? Buffer.from(row.password_salt, "hex") : Buffer.alloc(16);
     const candidate = await derivePassword(password, salt);
     const expected = row ? Buffer.from(row.password_hash, "hex") : Buffer.alloc(passwordKeyLength);
@@ -81,34 +78,28 @@ export const authStore = {
     return row && valid ? publicUser(row) : undefined;
   },
 
-  createSession(userId: string): string {
+  async createSession(userId: string): Promise<string> {
     const token = randomBytes(32).toString("base64url");
     const expiresAt = Date.now() + sessionLifetimeMs;
-    database.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
-    database.prepare(`
-      INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)
-    `).run(hashToken(token), userId, expiresAt);
+    await query("DELETE FROM sessions WHERE expires_at <= $1", [Date.now()]);
+    await query(`
+      INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)
+    `, [hashToken(token), userId, expiresAt]);
     return token;
   },
 
-  userForToken(token: string): AuthUser | undefined {
-    const row = database.prepare(`
+  async userForToken(token: string): Promise<AuthUser | undefined> {
+    const result = await query(`
       SELECT users.id, users.display_name, users.email
       FROM sessions
       JOIN users ON users.id = sessions.user_id
-      WHERE sessions.token_hash = ? AND sessions.expires_at > ?
-    `).get(hashToken(token), Date.now());
-    if (!row) return undefined;
-
-    const result = row as Pick<UserRow, "id" | "display_name" | "email">;
-    return {
-      id: result.id,
-      displayName: result.display_name,
-      email: result.email
-    };
+      WHERE sessions.token_hash = $1 AND sessions.expires_at > $2
+    `, [hashToken(token), Date.now()]);
+    const row = result.rows[0] as Pick<UserRow, "id" | "display_name" | "email"> | undefined;
+    return row ? publicUser(row) : undefined;
   },
 
-  revokeSession(token: string): void {
-    database.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+  async revokeSession(token: string): Promise<void> {
+    await query("DELETE FROM sessions WHERE token_hash = $1", [hashToken(token)]);
   }
 };
