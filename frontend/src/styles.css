@@ -242,3 +242,55 @@ h1, h2, h3, p { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+.react-demo { max-width: 860px; margin-inline: auto; }
+.auth-card { max-width: 480px; margin-inline: auto; padding: 31px 34px 25px; background: var(--white); border: 1px solid #e1e2da; box-shadow: 0 16px 42px rgba(33, 48, 36, .05); }
+.auth-card h3 { margin: 15px 0 8px; font: 600 26px var(--display); letter-spacing: -.05em; }
+.auth-description { margin-bottom: 23px; color: #70786e; font-size: 12px; line-height: 1.65; }
+.auth-form { display: grid; gap: 14px; }
+.component-field { min-width: 0; display: grid; gap: 6px; color: #5e695d; font: 500 10px var(--mono); letter-spacing: .02em; }
+.component-field input, .component-field select { width: 100%; min-width: 0; height: 42px; padding: 0 11px; border: 1px solid #dfe1d8; border-radius: 2px; background: #fff; color: var(--ink); font: 12px var(--sans); letter-spacing: 0; }
+.component-field input::placeholder { color: #9da197; }
+.component-field input[aria-invalid="true"] { border-color: #b84d45; }
+.password-input { position: relative; display: flex; }
+.password-input input { padding-right: 58px; }
+.password-toggle { position: absolute; top: 50%; right: 9px; transform: translateY(-50%); border: 0; background: transparent; color: #60734c; font-size: 10px; cursor: pointer; }
+.password-toggle:hover, .inline-button:hover { color: #344a25; }
+.auth-submit { width: 100%; margin-top: 3px; }
+.auth-submit:disabled { opacity: .65; cursor: wait; transform: none; }
+.auth-switch { margin: 18px 0 0; color: #71796f; text-align: center; font-size: 11px; }
+.inline-button { padding: 0; border: 0; background: transparent; color: #55763d; font-size: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.auth-note { margin: 15px 0 0; color: #989d93; text-align: center; font-size: 9px; line-height: 1.5; }
+.form-error, .form-notice { margin: 8px 0; padding: 10px 12px; border: 1px solid #ead3ce; background: #fbf0ed; color: #963d35; font-size: 11px; line-height: 1.5; }
+.form-notice { border-color: #dce5d2; background: #f0f5e9; color: #4c6a37; }
+.account-actions { display: flex; align-items: center; gap: 17px; }
+.user-name { color: #596657; font-size: 11px; font-weight: 600; }
+.task-form { align-items: end; }
+.task-title-field { flex: 1; }
+.component-toolbar { min-height: 0; padding: 14px 0; display: grid; grid-template-columns: minmax(180px, 1.5fr) repeat(2, minmax(135px, 1fr)) auto; align-items: end; gap: 12px; }
+.component-toolbar .clear-button { min-height: 42px; white-space: nowrap; }
+.search-field input { padding-right: 9px; }
+.loading-state { padding: 22px 10px; color: #72796f; text-align: center; font-size: 12px; }
+.priority-badge { padding: 5px 8px; border-radius: 20px; font: 9px var(--mono); text-transform: capitalize; }
+.priority-low { background: #eef0ea; color: #687365; }
+.priority-normal { background: #e6efd9; color: #58763d; }
+.priority-high { background: #f8e9df; color: #9b5531; }
+.task-item .task-title { min-width: 0; }
+.task-app-footer { gap: 12px; }
+
+@media (max-width: 760px) {
+  .component-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .task-title-field { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .auth-card { padding: 25px 20px 21px; }
+  .task-form { align-items: stretch; flex-wrap: wrap; }
+  .task-title-field { flex-basis: 100%; }
+  .task-form > .component-field:not(.task-title-field) { flex: 1; }
+  .component-toolbar { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .search-field { grid-column: 1 / -1; }
+  .component-toolbar .clear-button { justify-self: start; min-height: 36px; }
+  .account-actions { gap: 9px; }
+  .user-name { max-width: 90px; overflow-wrap: anywhere; text-align: right; }
+}

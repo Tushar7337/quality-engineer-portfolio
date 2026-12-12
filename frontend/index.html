@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#f5f4ef">
     <meta name="description" content="A Quality Engineer portfolio and interactive automation testing demo.">
     <title>Quality Engineer | Test Lab</title>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </head>
   <body>
     <header class="site-header">
@@ -127,39 +127,7 @@
           <span class="demo-label"><span class="status-dot"></span> LIVE DEMO</span>
         </div>
 
-        <div class="task-app" data-testid="task-app">
-          <div class="task-app-top">
-            <div>
-              <p class="task-app-kicker">YOUR WORKSPACE</p>
-              <h3>Task board <span class="task-count" data-testid="task-count" aria-live="polite">0 tasks</span></h3>
-            </div>
-            <button class="clear-button" type="button" data-testid="clear-completed">Clear completed</button>
-          </div>
-          <form class="task-form" data-testid="task-form">
-            <label class="sr-only" for="task-input">New task</label>
-            <input id="task-input" name="task" type="text" placeholder="What needs to be tested?" maxlength="100" autocomplete="off" data-testid="task-input" required>
-            <button class="button button-dark add-button" type="submit" data-testid="add-task">Add task <span aria-hidden="true">+</span></button>
-          </form>
-          <p class="form-message" data-testid="form-message" role="status" aria-live="polite"></p>
-          <div class="task-toolbar">
-            <div class="filter-group" role="group" aria-label="Filter tasks">
-              <button type="button" class="filter-button is-active" data-filter="all" aria-pressed="true" data-testid="filter-all">All</button>
-              <button type="button" class="filter-button" data-filter="active" aria-pressed="false" data-testid="filter-active">Active</button>
-              <button type="button" class="filter-button" data-filter="completed" aria-pressed="false" data-testid="filter-completed">Completed</button>
-            </div>
-            <span class="task-hint">Shared demo data; no private info.</span>
-          </div>
-          <ul class="task-list" data-testid="task-list" aria-label="Tasks"></ul>
-          <div class="empty-state" data-testid="empty-state">
-            <span class="empty-icon" aria-hidden="true">✓</span>
-            <p class="empty-title">A clean slate.</p>
-            <p>Add a task above to get started.</p>
-          </div>
-          <div class="task-app-footer">
-            <span><span class="footer-dot"></span> BUILT TO BE TESTED</span>
-            <span>Stable selectors · Keyboard friendly</span>
-          </div>
-        </div>
+        <div id="root"></div>
       </section>
 
       <section class="contact-section" id="contact">

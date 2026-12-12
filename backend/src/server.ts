@@ -1,5 +1,5 @@
 import app from "./app.js";
-import { closeTaskDatabase } from "./tasks.js";
+import { closeDatabase } from "./database.js";
 
 const port = Number(process.env.PORT ?? 4000);
 const server = app.listen(port, () => {
@@ -12,7 +12,7 @@ function shutdown(): void {
       console.error("Could not close the API server cleanly.", error);
       process.exitCode = 1;
     }
-    closeTaskDatabase();
+    closeDatabase();
   });
 }
 

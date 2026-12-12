@@ -1,89 +1,103 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
+import type { SQLOutputValue } from "node:sqlite";
+import { database } from "./database.js";
 
 export type TaskFilter = "all" | "active" | "completed";
+export type TaskPriority = "low" | "normal" | "high";
+export type PriorityFilter = TaskPriority | "all";
 
 export interface Task {
   id: string;
   title: string;
   completed: boolean;
+  priority: TaskPriority;
 }
 
 type TaskRow = Record<string, SQLOutputValue>;
 
-const databasePath = process.env.DATABASE_PATH
-  ? resolve(process.env.DATABASE_PATH)
-  : fileURLToPath(new URL("../data/quality-lab.sqlite", import.meta.url));
-
-mkdirSync(dirname(databasePath), { recursive: true });
-
-const database = new DatabaseSync(databasePath);
-database.exec(`
-  CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 100),
-    completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )
-`);
-
 function mapTask(row: TaskRow): Task {
-  const { id, title, completed } = row;
-  if (typeof id !== "string" || typeof title !== "string" || typeof completed !== "number") {
+  const { id, title, completed, priority } = row;
+  if (
+    typeof id !== "string" ||
+    typeof title !== "string" ||
+    typeof completed !== "number" ||
+    (priority !== "low" && priority !== "normal" && priority !== "high")
+  ) {
     throw new Error("The tasks database contains an invalid task row.");
   }
 
-  return { id, title, completed: completed === 1 };
+  return { id, title, completed: completed === 1, priority };
 }
 
-function findTask(id: string): Task | undefined {
-  const row = database.prepare(
-    "SELECT id, title, completed FROM tasks WHERE id = ?"
-  ).get(id);
+function findTask(userId: string, id: string): Task | undefined {
+  const row = database.prepare(`
+    SELECT id, title, completed, priority
+    FROM tasks WHERE user_id = ? AND id = ?
+  `).get(userId, id);
   return row ? mapTask(row) : undefined;
 }
 
 export const taskStore = {
-  list(filter: TaskFilter): Task[] {
-    const statement = filter === "all"
-      ? database.prepare("SELECT id, title, completed FROM tasks ORDER BY created_at DESC, rowid DESC")
-      : database.prepare(
-        "SELECT id, title, completed FROM tasks WHERE completed = ? ORDER BY created_at DESC, rowid DESC"
-      );
-    const rows = filter === "all"
-      ? statement.all()
-      : statement.all(filter === "completed" ? 1 : 0);
+  list(
+    userId: string,
+    filter: TaskFilter,
+    query: string,
+    priority: PriorityFilter
+  ): Task[] {
+    const conditions = ["user_id = ?"];
+    const parameters: (string | number)[] = [userId];
+
+    if (filter !== "all") {
+      conditions.push("completed = ?");
+      parameters.push(filter === "completed" ? 1 : 0);
+    }
+    if (query) {
+      conditions.push("lower(title) LIKE lower(?)");
+      parameters.push(`%${query}%`);
+    }
+    if (priority !== "all") {
+      conditions.push("priority = ?");
+      parameters.push(priority);
+    }
+
+    const rows = database.prepare(`
+      SELECT id, title, completed, priority
+      FROM tasks
+      WHERE ${conditions.join(" AND ")}
+      ORDER BY created_at DESC, rowid DESC
+    `).all(...parameters);
 
     return rows.map(mapTask);
   },
 
-  create(title: string): Task {
+  create(userId: string, title: string, priority: TaskPriority): Task {
     const id = randomUUID();
-    database.prepare("INSERT INTO tasks (id, title) VALUES (?, ?)").run(id, title);
-    const task = findTask(id);
+    database.prepare(`
+      INSERT INTO tasks (id, title, priority, user_id) VALUES (?, ?, ?, ?)
+    `).run(id, title, priority, userId);
+    const task = findTask(userId, id);
     if (!task) throw new Error("The created task could not be loaded.");
     return task;
   },
 
-  setCompleted(id: string, completed: boolean): Task | undefined {
-    database.prepare("UPDATE tasks SET completed = ? WHERE id = ?").run(completed ? 1 : 0, id);
-    return findTask(id);
+  setCompleted(userId: string, id: string, completed: boolean): Task | undefined {
+    database.prepare(`
+      UPDATE tasks SET completed = ? WHERE user_id = ? AND id = ?
+    `).run(completed ? 1 : 0, userId, id);
+    return findTask(userId, id);
   },
 
-  delete(id: string): boolean {
-    const result = database.prepare("DELETE FROM tasks WHERE id = ?").run(id);
+  delete(userId: string, id: string): boolean {
+    const result = database.prepare(`
+      DELETE FROM tasks WHERE user_id = ? AND id = ?
+    `).run(userId, id);
     return Number(result.changes) > 0;
   },
 
-  clearCompleted(): number {
-    const result = database.prepare("DELETE FROM tasks WHERE completed = 1").run();
+  clearCompleted(userId: string): number {
+    const result = database.prepare(`
+      DELETE FROM tasks WHERE user_id = ? AND completed = 1
+    `).run(userId);
     return Number(result.changes);
   }
 };
-
-export function closeTaskDatabase(): void {
-  database.close();
-}
