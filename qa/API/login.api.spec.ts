@@ -4,32 +4,45 @@ import { authHeaders, signUp, testPassword } from "./auth.helper.js";
 
 test("authenticates, returns the current user, and revokes signed-out sessions", async ({ request }) => {
   const email = `${randomUUID()}@example.test`;
-  const account = await signUp(request, email);
+  const account = await test.step("Create an account to authenticate", async () => signUp(request, email));
 
-  const wrongPassword = await request.post("/api/auth/signin", {
-    data: { email, password: "NotThePassword123!" }
-  });
-  expect(wrongPassword.status()).toBe(401);
+  await test.step("Reject malformed email and incorrect password", async () => {
+    const invalidEmail = await request.post("/api/auth/signin", {
+      data: { email: "invalid", password: testPassword }
+    });
+    expect(invalidEmail.status()).toBe(400);
 
-  const signedIn = await request.post("/api/auth/signin", {
-    data: { email: email.toUpperCase(), password: testPassword }
+    const wrongPassword = await request.post("/api/auth/signin", {
+      data: { email, password: "NotThePassword123!" }
+    });
+    expect(wrongPassword.status()).toBe(401);
   });
-  expect(signedIn.ok()).toBeTruthy();
-  const session = await signedIn.json() as typeof account;
 
-  const currentUser = await request.get("/api/auth/me", {
-    headers: authHeaders(session.token)
+  const session = await test.step("Sign in successfully with a case-insensitive email", async () => {
+    const signedIn = await request.post("/api/auth/signin", {
+      data: { email: email.toUpperCase(), password: testPassword }
+    });
+    expect(signedIn.ok()).toBeTruthy();
+    return await signedIn.json() as typeof account;
   });
-  expect(currentUser.ok()).toBeTruthy();
-  await expect(currentUser.json()).resolves.toMatchObject({ user: account.user });
 
-  const signedOut = await request.post("/api/auth/signout", {
-    headers: authHeaders(session.token)
+  await test.step("Return the authenticated user for the active session", async () => {
+    const currentUser = await request.get("/api/auth/me", {
+      headers: authHeaders(session.token)
+    });
+    expect(currentUser.ok()).toBeTruthy();
+    await expect(currentUser.json()).resolves.toMatchObject({ user: account.user });
   });
-  expect(signedOut.ok()).toBeTruthy();
 
-  const revokedSession = await request.get("/api/auth/me", {
-    headers: authHeaders(session.token)
+  await test.step("Sign out and reject the revoked session", async () => {
+    const signedOut = await request.post("/api/auth/signout", {
+      headers: authHeaders(session.token)
+    });
+    expect(signedOut.ok()).toBeTruthy();
+
+    const revokedSession = await request.get("/api/auth/me", {
+      headers: authHeaders(session.token)
+    });
+    expect(revokedSession.status()).toBe(401);
   });
-  expect(revokedSession.status()).toBe(401);
 });
