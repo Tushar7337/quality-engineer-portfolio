@@ -10,8 +10,14 @@ The root `index.html`, `styles.css`, and `script.js` are retained for the curren
 frontend/       React and Vite application
 backend/        Express REST API, authentication, and SQLite/PostgreSQL data access
 qa/
-  API/          Playwright API and authentication tests
-  e2e/          Playwright browser end-to-end tests
+  API/
+    signup.api.spec.ts  API registration validation and duplicate-account tests
+    login.api.spec.ts   API sign-in, session, and sign-out tests
+    tasks.api.spec.ts   Authenticated task API tests
+  e2e/
+    signup.e2e.spec.ts  Browser registration and session-persistence tests
+    login.e2e.spec.ts   Browser sign-in tests
+    task-board.spec.ts Task search, filters, and CRUD tests
 .github/
   workflows/    CI checks
 ```

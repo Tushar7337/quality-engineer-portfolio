@@ -1,37 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-
-interface User {
-  id: string;
-  displayName: string;
-  email: string;
-}
+import { authHeaders, signUp } from "./auth.helper.js";
 
 interface Task {
   id: string;
   title: string;
   completed: boolean;
   priority: "low" | "normal" | "high";
-}
-
-interface AuthResponse {
-  user: User;
-  token: string;
-}
-
-async function signUp(
-  request: APIRequestContext,
-  email = `${randomUUID()}@example.test`
-): Promise<AuthResponse> {
-  const response = await request.post("/api/auth/signup", {
-    data: { displayName: "Quality Tester", email, password: "DemoPass123!" }
-  });
-  expect(response.status()).toBe(201);
-  return await response.json() as AuthResponse;
-}
-
-function authHeaders(token: string): { Authorization: string } {
-  return { Authorization: `Bearer ${token}` };
 }
 
 async function createTask(
@@ -59,66 +34,6 @@ test("health endpoint reports the API is ready", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.ok()).toBeTruthy();
   await expect(response.json()).resolves.toEqual({ status: "ok" });
-});
-
-test("validates signup data and rejects duplicate email addresses", async ({ request }) => {
-  const invalidName = await request.post("/api/auth/signup", {
-    data: { displayName: " ", email: "valid@example.test", password: "DemoPass123!" }
-  });
-  expect(invalidName.status()).toBe(400);
-
-  const invalidEmail = await request.post("/api/auth/signup", {
-    data: { displayName: "Tester", email: "invalid", password: "DemoPass123!" }
-  });
-  expect(invalidEmail.status()).toBe(400);
-
-  const shortPassword = await request.post("/api/auth/signup", {
-    data: { displayName: "Tester", email: "valid@example.test", password: "short" }
-  });
-  expect(shortPassword.status()).toBe(400);
-
-  const email = `${randomUUID()}@example.test`;
-  const account = await signUp(request, email);
-  expect(account.user).toMatchObject({ displayName: "Quality Tester", email });
-  expect(account.token).toBeTruthy();
-  expect(account).not.toHaveProperty("password");
-
-  const duplicate = await request.post("/api/auth/signup", {
-    data: { displayName: "Another Tester", email: email.toUpperCase(), password: "DemoPass123!" }
-  });
-  expect(duplicate.status()).toBe(409);
-});
-
-test("authenticates, returns the current user, and revokes signed-out sessions", async ({ request }) => {
-  const email = `${randomUUID()}@example.test`;
-  const account = await signUp(request, email);
-
-  const wrongPassword = await request.post("/api/auth/signin", {
-    data: { email, password: "NotThePassword123!" }
-  });
-  expect(wrongPassword.status()).toBe(401);
-
-  const signedIn = await request.post("/api/auth/signin", {
-    data: { email: email.toUpperCase(), password: "DemoPass123!" }
-  });
-  expect(signedIn.ok()).toBeTruthy();
-  const session = await signedIn.json() as AuthResponse;
-
-  const currentUser = await request.get("/api/auth/me", {
-    headers: authHeaders(session.token)
-  });
-  expect(currentUser.ok()).toBeTruthy();
-  await expect(currentUser.json()).resolves.toMatchObject({ user: account.user });
-
-  const signedOut = await request.post("/api/auth/signout", {
-    headers: authHeaders(session.token)
-  });
-  expect(signedOut.ok()).toBeTruthy();
-
-  const revokedSession = await request.get("/api/auth/me", {
-    headers: authHeaders(session.token)
-  });
-  expect(revokedSession.status()).toBe(401);
 });
 
 test("requires authentication and scopes task search, filters, and CRUD to the owner", async ({ request }) => {
