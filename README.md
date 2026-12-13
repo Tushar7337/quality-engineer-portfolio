@@ -60,6 +60,8 @@ npm run build
 
 `npm test` starts an isolated API and frontend for the test run and uses `.playwright/tasks.sqlite`, keeping test data separate from the local demo database. The CI workflow runs type checks and both test projects on pushes and pull requests.
 
+Authenticated API and browser tests use the shared Playwright fixture to create a fresh account and token for each test. Browser tests install that token into session storage, and fixture teardown revokes it. Task API specs create and delete their own task data.
+
 ## API
 
 | Method | Endpoint | Purpose |

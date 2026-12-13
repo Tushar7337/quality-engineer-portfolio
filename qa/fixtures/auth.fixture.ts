@@ -11,14 +11,18 @@ export const test = base.extend<AuthFixtures>({
     const account = await base.step("Fixture: create test account and authentication token", async () =>
       signUp(request)
     );
-    await use(account);
 
-    await base.step("Fixture: revoke the test authentication token", async () => {
-      const signedOut = await request.post("/api/auth/signout", {
-        headers: authHeaders(account.token)
+    try {
+      await use(account);
+    } finally {
+      await base.step("Fixture: revoke the test authentication token", async () => {
+        const signedOut = await request.post("/api/auth/signout", {
+          headers: authHeaders(account.token)
+        });
+        expect(signedOut.status()).toBe(200);
+        await expect(signedOut.json()).resolves.toEqual({ signedOut: true });
       });
-      expect(signedOut.ok()).toBeTruthy();
-    });
+    }
   },
 
   authenticatedPage: async ({ page, authenticatedUser }, use) => {
