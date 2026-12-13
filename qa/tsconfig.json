@@ -2,6 +2,7 @@
   "extends": "../tsconfig.json",
   "include": [
     "API/**/*.ts",
-    "e2e/**/*.ts"
+    "e2e/**/*.ts",
+    "fixtures/**/*.ts"
   ]
 }

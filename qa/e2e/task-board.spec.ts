@@ -1,24 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "../fixtures/auth.fixture.js";
 
-async function signUp(page: Page): Promise<{ email: string; password: string }> {
-  const email = `${randomUUID()}@example.test`;
-  const password = "DemoPass123!";
-  await page.goto("/");
-  await page.getByTestId("switch-auth-mode").click();
-  await page.getByTestId("signup-name").fill("Browser Tester");
-  await page.getByTestId("auth-email").fill(email);
-  await page.getByTestId("auth-password").fill(password);
-  await page.getByTestId("signup-confirm-password").fill(password);
-  await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("task-app")).toBeVisible();
-  return { email, password };
-}
-
-test("searches, filters, prioritizes, completes, clears, and deletes tasks", async ({ page }) => {
-  await test.step("Sign up and open an isolated task board", async () => {
-    await signUp(page);
-  });
+test("searches, filters, prioritizes, completes, clears, and deletes tasks", async ({ authenticatedPage: page }) => {
 
   await test.step("Reject empty and whitespace-only task titles", async () => {
     const taskInput = page.getByTestId("task-input");

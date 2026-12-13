@@ -10,6 +10,8 @@ The root `index.html`, `styles.css`, and `script.js` are retained for the curren
 frontend/       React and Vite application
 backend/        Express REST API, authentication, and SQLite/PostgreSQL data access
 qa/
+  fixtures/
+    auth.fixture.ts    API-created user/token and pre-authenticated browser page fixtures
   API/
     signup.api.spec.ts  API registration validation and duplicate-account tests
     login.api.spec.ts   API sign-in, session, and sign-out tests
