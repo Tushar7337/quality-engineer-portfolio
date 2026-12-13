@@ -19,7 +19,7 @@
     "test:e2e": "playwright test --project=e2e"
   },
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.12.0"
   },
   "devDependencies": {
     "@playwright/test": "latest",
